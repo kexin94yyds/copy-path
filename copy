@@ -1,0 +1,91 @@
+#!/bin/zsh
+# copy: control QQ clipboard path helper
+# Usage:
+#   copy            # start watcher (default)
+#   copy start      # start watcher
+#   copy stop       # stop watcher
+#   copy status     # show watcher status
+#   copy once       # one-shot: set latest image path to clipboard
+
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+watcher="$script_dir/qqclip_watch.sh"
+swift_script="$script_dir/copy_clipboard_item_path.swift"
+qq_dir="/Users/apple/Library/Containers/com.tencent.qq/Data/tmp"
+pidfile="$script_dir/.qqclip_watch.pid"
+logfile="/tmp/qqclip_watch.log"
+
+cmd="${1:-start}"
+
+start() {
+  if [[ ! -x "$watcher" ]]; then
+    print -u2 -- "copy: watcher not found: $watcher"
+    exit 1
+  fi
+  if [[ -f "$pidfile" ]]; then
+    local pid
+    pid=$(cat "$pidfile" || true)
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      echo "copy: watcher already running (pid $pid)"
+      echo "log: $logfile"
+      return 0
+    else
+      rm -f "$pidfile"
+    fi
+  fi
+  nohup "$watcher" > "$logfile" 2>&1 &
+  echo $! > "$pidfile"
+  echo "copy: watcher started (pid $(cat "$pidfile"))"
+  echo "log: $logfile"
+}
+
+stop() {
+  if [[ -f "$pidfile" ]]; then
+    local pid
+    pid=$(cat "$pidfile" || true)
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" || true
+    fi
+    rm -f "$pidfile"
+    echo "copy: watcher stopped"
+  else
+    # Fallback: try kill by command name
+    pkill -f "$watcher" 2>/dev/null || true
+    echo "copy: no pidfile; attempted to stop any running watcher"
+  fi
+}
+
+status() {
+  if [[ -f "$pidfile" ]]; then
+    local pid
+    pid=$(cat "$pidfile" || true)
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      echo "copy: watcher running (pid $pid)"
+      echo "log: $logfile"
+      return 0
+    fi
+  fi
+  echo "copy: watcher not running"
+}
+
+once() {
+  if [[ ! -x "$swift_script" ]]; then
+    print -u2 -- "copy: helper not found: $swift_script"
+    exit 1
+  fi
+  "$swift_script" --style plain "$qq_dir"
+}
+
+case "$cmd" in
+  start) start ;;
+  stop) stop ;;
+  status) status ;;
+  once) once ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    echo "Usage: copy [start|stop|status|once]" >&2
+    exit 2
+    ;;
+esac
+

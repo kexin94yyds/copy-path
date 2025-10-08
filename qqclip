@@ -1,0 +1,98 @@
+#!/bin/zsh
+# qqclip: Copy the most recent QQ clipboard image (default location)
+# to the macOS clipboard as a file object plus text path.
+#
+# Usage:
+#   qqclip                     # use default QQ temp directory
+#   qqclip --style shell       # shell-quoted path in clipboard text
+#   qqclip --dir <path>        # override directory
+#
+# The clipboard is populated with:
+#   - file object (for pasting image/file in apps)
+#   - plain/shell/uri text path (for terminal/pbpaste)
+
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+swift_script="$script_dir/copy_clipboard_item_path.swift"
+
+if [[ ! -x "$swift_script" ]]; then
+  print -u2 -- "qqclip: missing helper script: $swift_script"
+  exit 1
+fi
+
+default_dir="/Users/apple/Library/Containers/com.tencent.qq/Data/tmp"
+style="plain"
+target_dir=""
+
+usage() {
+  cat <<'EOU'
+Usage: qqclip [options]
+
+Copy the most recent image from the QQ clipboard temp directory
+to the macOS clipboard (file object + text path).
+
+Options:
+  --style plain|shell|uri   Clipboard text format (default: plain)
+  --dir PATH                Override directory to scan
+  -h, --help                Show this help message
+EOU
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --style)
+      if [[ $# -lt 2 ]]; then
+        print -u2 -- "qqclip: missing value for --style"
+        exit 1
+      fi
+      style="$2"
+      shift 2
+      ;;
+    --dir)
+      if [[ $# -lt 2 ]]; then
+        print -u2 -- "qqclip: missing value for --dir"
+        exit 1
+      fi
+      target_dir="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      print -u2 -- "qqclip: unknown option: $1"
+      exit 1
+      ;;
+    *)
+      if [[ -n "$target_dir" ]]; then
+        print -u2 -- "qqclip: multiple directory arguments"
+        exit 1
+      fi
+      target_dir="$1"
+      shift
+      ;;
+  esac
+done
+
+case "$style" in
+  plain|shell|uri) ;;
+  *)
+    print -u2 -- "qqclip: invalid style: $style"
+    exit 1
+    ;;
+esac
+
+if [[ -z "$target_dir" ]]; then
+  target_dir="$default_dir"
+fi
+
+if [[ ! -d "$target_dir" ]]; then
+  print -u2 -- "qqclip: directory not found: $target_dir"
+  exit 1
+fi
+
+/usr/bin/pbcopy < /dev/null
+
+"$swift_script" --style "$style" "$target_dir"

@@ -1,0 +1,66 @@
+#!/bin/zsh
+# Select latest image in a directory (or use a given path) and
+# put the file object on the macOS clipboard.
+#
+# Usage:
+#   imgpick               # use current directory, pick newest image
+#   imgpick <dir>         # pick newest image in <dir>
+#   imgpick <file>        # put given file on clipboard (any type)
+
+set -euo pipefail
+
+is_image_ext() {
+  local ext="${1:l}"  # lowercase
+  case "$ext" in
+    png|jpg|jpeg|gif|webp|heic|tif|tiff|bmp) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+set_clipboard_file() {
+  local path="$1"
+  /usr/bin/osascript -e 'on run argv
+    set p to POSIX file (item 1 of argv)
+    set the clipboard to p
+  end run' -- "$path"
+}
+
+pick_latest_image() {
+  local dir="$1"
+  /usr/bin/find "$dir" -maxdepth 1 -type f \
+    \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.heic' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.bmp' \) \
+    -print0 | /usr/bin/xargs -0 /usr/bin/stat -f '%m\t%N' 2>/dev/null | /usr/bin/sort -rn | /usr/bin/head -n1 | /usr/bin/cut -f2-
+}
+
+main() {
+  local target=""
+  if [[ $# -eq 0 ]]; then
+    target="."
+  else
+    target="$1"
+  fi
+
+  if [[ -d "$target" ]]; then
+    local latest
+    latest=$(pick_latest_image "$target" || true)
+    if [[ -z "$latest" ]]; then
+      print -u2 -- "imgpick: no image found in $target"
+      exit 1
+    fi
+    set_clipboard_file "$latest"
+    print -- "$latest"
+    exit 0
+  fi
+
+  if [[ -f "$target" ]]; then
+    set_clipboard_file "$target"
+    print -- "$target"
+    exit 0
+  fi
+
+  print -u2 -- "imgpick: not found: $target"
+  exit 1
+}
+
+main "$@"
+
