@@ -13,7 +13,20 @@
 
 set -euo pipefail
 
-script_dir="$(cd "$(dirname "$0")" && pwd)"
+# Resolve script directory even when invoked via a symlink (e.g., ~/bin/qqclip)
+resolve_source() {
+  local src="$0"
+  while [[ -L "$src" ]]; do
+    local dir
+    dir="$(cd "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="$dir/$src"
+  done
+  printf '%s' "$src"
+}
+
+script_path="$(resolve_source)"
+script_dir="$(cd "$(dirname "$script_path")" && pwd)"
 swift_script="$script_dir/copy_clipboard_item_path.swift"
 
 if [[ ! -x "$swift_script" ]]; then

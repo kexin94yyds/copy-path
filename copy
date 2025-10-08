@@ -9,12 +9,33 @@
 
 set -euo pipefail
 
-script_dir="$(cd "$(dirname "$0")" && pwd)"
+# Resolve script directory even when invoked via a symlink (e.g., ~/bin/copy)
+resolve_source() {
+  local src="$0"
+  while [[ -L "$src" ]]; do
+    local dir
+    dir="$(cd "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="$dir/$src"
+  done
+  printf '%s' "$src"
+}
+
+script_path="$(resolve_source)"
+script_dir="$(cd "$(dirname "$script_path")" && pwd)"
 watcher="$script_dir/qqclip_watch.sh"
 swift_script="$script_dir/copy_clipboard_item_path.swift"
 qq_dir="/Users/apple/Library/Containers/com.tencent.qq/Data/tmp"
 pidfile="$script_dir/.qqclip_watch.pid"
 logfile="/tmp/qqclip_watch.log"
+
+# Support alternative invocation names via symlinks (copystop, copystatus, copyonce)
+base_name="$(basename "$0")"
+case "$base_name" in
+  copystop)   set -- stop   ;;
+  copystatus) set -- status ;;
+  copyonce)   set -- once   ;;
+esac
 
 cmd="${1:-start}"
 
@@ -88,4 +109,3 @@ case "$cmd" in
     exit 2
     ;;
 esac
-
