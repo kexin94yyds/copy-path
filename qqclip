@@ -13,9 +13,13 @@
 
 set -euo pipefail
 
-# Resolve script directory even when invoked via a symlink (e.g., ~/bin/qqclip)
+# Resolve script directory when invoked via PATH and/or symlink (e.g., ~/bin/qqclip)
 resolve_source() {
   local src="$0"
+  # If invoked by name from PATH, expand to absolute path
+  if [[ "$src" != */* ]]; then
+    src="$(command -v -- "$src" 2>/dev/null || true)"
+  fi
   while [[ -L "$src" ]]; do
     local dir
     dir="$(cd "$(dirname "$src")" && pwd)"

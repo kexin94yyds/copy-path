@@ -9,9 +9,13 @@
 
 set -euo pipefail
 
-# Resolve script directory even when invoked via a symlink (e.g., ~/bin/copy)
+# Resolve script directory when invoked via PATH and/or symlink (e.g., ~/bin/copy)
 resolve_source() {
   local src="$0"
+  # If invoked by name from PATH, expand to absolute path
+  if [[ "$src" != */* ]]; then
+    src="$(command -v -- "$src" 2>/dev/null || true)"
+  fi
   while [[ -L "$src" ]]; do
     local dir
     dir="$(cd "$(dirname "$src")" && pwd)"
@@ -37,7 +41,8 @@ case "$base_name" in
   copyonce)   set -- once   ;;
 esac
 
-cmd="${1:-start}"
+# Default behavior: one-shot update so typing `copy` just works
+cmd="${1:-once}"
 
 start() {
   if [[ ! -x "$watcher" ]]; then
