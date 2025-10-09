@@ -27,22 +27,18 @@ resolve_source() {
 
 script_path="$(resolve_source)"
 script_dir="$(cd "$(dirname "$script_path")" && pwd)"
+default_root="/Users/apple/脚本成路径"
+
 watcher="$script_dir/qqclip_watch.sh"
 swift_script="$script_dir/copy_clipboard_item_path.swift"
 qq_dir="/Users/apple/Library/Containers/com.tencent.qq/Data/tmp"
 pidfile="$script_dir/.qqclip_watch.pid"
+if [[ ! -e "$watcher" ]]; then watcher="$default_root/qqclip_watch.sh"; fi
+if [[ ! -e "$swift_script" ]]; then swift_script="$default_root/copy_clipboard_item_path.swift"; fi
+if [[ ! -e "$pidfile" ]]; then pidfile="$default_root/.qqclip_watch.pid"; fi
 logfile="/tmp/qqclip_watch.log"
 
-# Support alternative invocation names via symlinks (copystop, copystatus, copyonce)
-base_name="$(basename "$0")"
-case "$base_name" in
-  copystop)   set -- stop   ;;
-  copystatus) set -- status ;;
-  copyonce)   set -- once   ;;
-esac
-
-# Default behavior: one-shot update so typing `copy` just works
-cmd="${1:-once}"
+cmd="${1:-start}"
 
 start() {
   if [[ ! -x "$watcher" ]]; then
